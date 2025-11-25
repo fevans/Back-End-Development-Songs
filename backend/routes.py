@@ -51,3 +51,66 @@ def parse_json(data):
 ######################################################################
 # INSERT CODE HERE
 ######################################################################
+
+# health
+@app.route("/health")
+def health():
+    return {"status":"OK"}, 200
+
+# count
+@app.route("/count")
+def get_count():
+    return {"count" : db.songs.count_documents({})}, 200
+
+# songs
+@app.route("/song")
+def songs():
+    all_songs = db.songs.find({})
+    return {"songs": parse_json(all_songs)}, 200
+
+# single song
+@app.route("/song/<id>")
+def get_song_by_id(id):
+    result = db.songs.find_one({"id": 1})
+    if result:
+        return parse_json (result), 200
+    return {"message": f"song with {id} not found"}
+
+# post song
+@app.route("/song", methods=["POST"])
+def create_song():
+    new_song = request.json
+    # check if already present return 302 with the URL for the resource
+    new_song_id = new_song["id"]
+    song = db.songs.find_one({"id": new_song_id})
+    if song:
+        return {
+            "Message": f"song with id {new_song_id} already present"
+        }, 302
+    inserted: InsertOneResult = db.songs.insert_one(new_song)
+    return {"inserted id": parse_json(inserted.inserted_id)}, 201
+
+#put song
+@app.route("/song/<int:id>", methods=["PUT"])
+def update_song(id):
+    input_song = request.json
+    target_song = db.songs.find_one({"id": id})
+    if target_song == None:
+        return {"message": "song not found"}, 404
+    
+    update_data = {"$set": input_song}
+    updated = db.songs.update_one({"id": id}, update_data)
+
+    if updated.modified_count == 0:
+        return {"message": "song found, but nothing updated"}, 200
+    else:
+        return parse_json(db.songs.find_one({"id": id})), 201
+
+#delete song
+@app.route("/song/<int:id>", methods=["DELETE"])
+def delete_song(id):
+    deleted = db.songs.delete_one({"id": id})
+    if deleted.deleted_count == 0:
+        return {"message": "song not found"}, 404
+    else:
+        return "", 204
